@@ -4,7 +4,11 @@ import { useMemo } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { z } from "zod";
 import { getDemandasByCondominio } from "@/lib/notion.functions";
-import { getHistoricoSemana, getSemanasDisponiveis } from "@/lib/sheets.functions";
+import {
+  getCondominiosRegistry,
+  getHistoricoSemana,
+  getSemanasDisponiveis,
+} from "@/lib/sheets.functions";
 import {
   applyFilters,
   brToIso,
@@ -76,10 +80,20 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/$condominio")({
   validateSearch: (s) => searchSchema.parse(s),
   loader: async ({ context, params }) => {
-    const result = await context.queryClient.ensureQueryData(
-      demandasQueryOptions(params.condominio),
-    );
-    return { condominio: result.condominio };
+    // O título do preview de link (WhatsApp etc.) não pode depender do Notion
+    // responder rápido: robô de preview desiste em poucos segundos e mostra
+    // só o domínio (aconteceu com La Perle em 2026-10-27). Espera os dados
+    // até 3s; passou disso (ou deu erro), o nome vem da planilha índice —
+    // que vale pra qualquer condomínio, inclusive os novos.
+    const dados = context.queryClient.ensureQueryData(demandasQueryOptions(params.condominio));
+    const rapido = await Promise.race([
+      dados.then((r) => r.condominio).catch(() => null),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+    if (rapido) return { condominio: rapido };
+    const registro = await getCondominiosRegistry().catch(() => null);
+    const nome = registro?.data.find((r) => r.id === params.condominio)?.condominio;
+    return { condominio: nome ?? null };
   },
   head: ({ loaderData }) => {
     const nome = loaderData?.condominio ?? "Condomínio";
