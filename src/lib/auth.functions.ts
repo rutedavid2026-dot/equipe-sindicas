@@ -31,7 +31,7 @@ export async function requireAuth() {
 const ROBOS_DE_PREVIEW =
   /whatsapp|facebookexternalhit|telegrambot|slackbot|twitterbot|linkedinbot|discordbot|skypeuripreview|googlebot/i;
 
-const ehRoboDePreview = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> =>
+export const ehRoboDePreview = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> =>
   ROBOS_DE_PREVIEW.test(getRequestHeader("user-agent") ?? ""),
 );
 

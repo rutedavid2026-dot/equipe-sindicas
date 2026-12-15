@@ -33,6 +33,7 @@ import { ResumoExecutivo } from "@/components/report/ResumoExecutivo";
 import { DemandaSectionTable } from "@/components/report/DemandaSectionTable";
 import { GlobalFilters } from "@/components/report/GlobalFilters";
 import { pageMeta } from "@/lib/page-meta";
+import { ehRoboDePreview } from "@/lib/auth.functions";
 
 const demandasQueryOptions = (slug: string) =>
   queryOptions({
@@ -80,6 +81,21 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/$condominio")({
   validateSearch: (s) => searchSchema.parse(s),
   loader: async ({ context, params }) => {
+    // Robô de preview de link (WhatsApp etc.): só precisa do <head>. Responde
+    // na hora com o nome vindo da planilha índice e pré-preenche o cache com
+    // lista vazia — sem isso o SSR esperava o Notion terminar (3 a 8s) e o
+    // robô desistia, mostrando só o domínio (La Perle, 2026-12-14). Só roda
+    // no servidor; navegação normal no navegador segue o caminho abaixo.
+    if (typeof window === "undefined" && (await ehRoboDePreview())) {
+      const registro = await getCondominiosRegistry().catch(() => null);
+      const nome = registro?.data.find((r) => r.id === params.condominio)?.condominio ?? null;
+      context.queryClient.setQueryData(demandasQueryOptions(params.condominio).queryKey, {
+        data: [],
+        error: null,
+        condominio: nome,
+      });
+      return { condominio: nome };
+    }
     // O título do preview de link (WhatsApp etc.) não pode depender do Notion
     // responder rápido: robô de preview desiste em poucos segundos e mostra
     // só o domínio (aconteceu com La Perle em 2026-10-27). Espera os dados
