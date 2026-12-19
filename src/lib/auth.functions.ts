@@ -29,10 +29,17 @@ export async function requireAuth() {
 // páginas que NÃO carregam dado no servidor — o dado vem depois, por
 // server function que checa a sessão de verdade.
 const ROBOS_DE_PREVIEW =
-  /whatsapp|facebookexternalhit|telegrambot|slackbot|twitterbot|linkedinbot|discordbot|skypeuripreview|googlebot/i;
+  /whatsapp|facebookexternalhit|telegrambot|slackbot|twitterbot|linkedinbot|discordbot|skypeuripreview|googlebot|bot\b|crawler|spider|preview|signal|iframely|embedly|vkshare|pinterest|redditbot|applebot|bingpreview|meta-external/i;
 
-export const ehRoboDePreview = createServerFn({ method: "GET" }).handler(async (): Promise<boolean> =>
-  ROBOS_DE_PREVIEW.test(getRequestHeader("user-agent") ?? ""),
+// Não dá pra depender só do nome do robô: o preview do WhatsApp pode sair do
+// servidor deles OU do celular de quem envia (UA genérico), e Telegram, Signal,
+// iMessage etc. mudam de nome. Todo navegador de verdade manda `Sec-Fetch-Mode`
+// em qualquer navegação; robô e cliente de preview não. Então: nome conhecido
+// OU ausência desse cabeçalho = preview (resposta rápida só com o <head>).
+export const ehRoboDePreview = createServerFn({ method: "GET" }).handler(
+  async (): Promise<boolean> =>
+    ROBOS_DE_PREVIEW.test(getRequestHeader("user-agent") ?? "") ||
+    !getRequestHeader("sec-fetch-mode"),
 );
 
 // Como requireAuth, mas deixa o robô de preview ler o <head> da própria

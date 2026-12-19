@@ -89,11 +89,14 @@ export const Route = createFileRoute("/$condominio")({
     if (typeof window === "undefined" && (await ehRoboDePreview())) {
       const registro = await getCondominiosRegistry().catch(() => null);
       const nome = registro?.data.find((r) => r.id === params.condominio)?.condominio ?? null;
-      context.queryClient.setQueryData(demandasQueryOptions(params.condominio).queryKey, {
-        data: [],
-        error: null,
-        condominio: nome,
-      });
+      // updatedAt: 0 = já nasce "velho": se um navegador de verdade cair aqui
+      // (sem Sec-Fetch-Mode), refaz a consulta ao hidratar em vez de mostrar
+      // a lista vazia por 60s.
+      context.queryClient.setQueryData(
+        demandasQueryOptions(params.condominio).queryKey,
+        { data: [], error: null, condominio: nome },
+        { updatedAt: 0 },
+      );
       return { condominio: nome };
     }
     // O título do preview de link (WhatsApp etc.) não pode depender do Notion
